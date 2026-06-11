@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jarvis – Articoli Fornitore</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --primary: #3b6ef6;
+      --primary-dark: #2753d4;
+      --danger: #e53e3e;
+      --success: #38a169;
+      --text: #1a202c;
+      --muted: #718096;
+      --border: #e2e8f0;
+      --radius: 12px;
+      --shadow: 0 2px 12px rgba(0,0,0,.08);
+    }
+
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    header { background: var(--primary); color: #fff; padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    header span { font-size: .9rem; opacity: .85; }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+
+    .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; margin-bottom: 24px; }
+
+    /* Upload zone */
+    .upload-zone {
+      border: 2px dashed var(--primary);
+      border-radius: var(--radius);
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .upload-zone:hover, .upload-zone.drag { background: #eef2ff; }
+    .upload-zone input { display: none; }
+    .upload-icon { font-size: 2.5rem; margin-bottom: 8px; }
+    .upload-zone p { color: var(--muted); font-size: .95rem; }
+    .upload-zone strong { color: var(--primary); }
+
+    /* Spinner */
+    .spinner { display: none; margin: 20px auto; width: 40px; height: 40px; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Preview panel */
+    #preview-section { display: none; }
+    .invoice-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .meta-field label { font-size: .75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; display: block; margin-bottom: 4px; }
+    .meta-field input { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: .9rem; }
+    .meta-field input:focus { outline: none; border-color: var(--primary); }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    thead th { background: #f7f8fc; padding: 10px 12px; text-align: left; font-size: .75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; border-bottom: 2px solid var(--border); white-space: nowrap; }
+    tbody td { padding: 9px 12px; border-bottom: 1px solid var(--border); }
+    tbody tr:hover { background: #f7f8fc; }
+    tbody td input { border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; width: 100%; font-size: .88rem; background: transparent; }
+    tbody td input:focus { border-color: var(--primary); background: #fff; outline: none; }
+    .del-btn { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 1rem; padding: 2px 6px; border-radius: 4px; }
+    .del-btn:hover { background: #fff5f5; }
+
+    /* Buttons */
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    .btn { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: .9rem; transition: opacity .15s; }
+    .btn:active { opacity: .8; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: var(--bg); }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    /* Search bar */
+    .search-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+    .search-row input { flex: 1; min-width: 180px; border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; font-size: .9rem; }
+    .search-row input:focus { outline: none; border-color: var(--primary); }
+
+    /* Toast */
+    #toast { position: fixed; bottom: 24px; right: 24px; background: #2d3748; color: #fff; padding: 12px 20px; border-radius: 10px; font-size: .9rem; opacity: 0; transform: translateY(10px); transition: all .25s; pointer-events: none; z-index: 999; }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.ok { background: var(--success); }
+    #toast.err { background: var(--danger); }
+
+    /* Section title */
+    .section-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .badge { background: var(--primary); color: #fff; border-radius: 20px; padding: 2px 10px; font-size: .78rem; }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .btn-row { flex-direction: column; }
+      .btn { width: 100%; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Jarvis</h1>
+    <span>Gestione articoli fornitore</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- UPLOAD -->
+  <div class="card">
+    <div class="section-title">Carica Fattura</div>
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" id="file-input" accept=".pdf,image/*" />
+      <div class="upload-icon">📄</div>
+      <p><strong>Clicca qui</strong> o trascina un file</p>
+      <p style="margin-top:6px; font-size:.82rem;">PDF o foto (JPG, PNG) • la AI estrae i dati automaticamente</p>
+    </div>
+    <div class="spinner" id="spinner"></div>
+  </div>
+
+  <!-- PREVIEW / EDIT -->
+  <div class="card" id="preview-section">
+    <div class="section-title">Controlla e Salva</div>
+
+    <div class="invoice-meta" id="invoice-meta">
+      <div class="meta-field"><label>Fornitore</label><input id="f-fornitore" /></div>
+      <div class="meta-field"><label>Nr. Fattura</label><input id="f-numero" /></div>
+      <div class="meta-field"><label>Data Fattura</label><input id="f-data" /></div>
+      <div class="meta-field"><label>Scadenza</label><input id="f-scadenza" /></div>
+      <div class="meta-field"><label>Imponibile €</label><input id="f-imponibile" type="number" step="0.01" /></div>
+      <div class="meta-field"><label>IVA €</label><input id="f-iva" type="number" step="0.01" /></div>
+      <div class="meta-field"><label>Totale €</label><input id="f-totale" type="number" step="0.01" /></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Codice</th><th>Descrizione</th><th>U.M.</th><th>Qtà</th>
+            <th>Prezzo Unit.</th><th>Sconto %</th><th>Importo Netto</th><th>IVA %</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="preview-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-success" onclick="saveInvoice()">💾 Salva fattura</button>
+      <button class="btn btn-outline" onclick="resetUpload()">✕ Annulla</button>
+    </div>
+  </div>
+
+  <!-- ARCHIVE -->
+  <div class="card">
+    <div class="section-title">
+      Archivio Articoli
+      <span class="badge" id="count-badge">0</span>
+    </div>
+
+    <div class="search-row">
+      <input type="text" id="search-input" placeholder="Cerca codice o descrizione…" oninput="loadArticles()" />
+      <input type="text" id="fornitore-input" placeholder="Filtra fornitore…" oninput="loadArticles()" />
+      <button class="btn btn-outline" onclick="exportExcel()">📊 Excel</button>
+      <button class="btn btn-outline" onclick="exportCsv()">📋 CSV</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Fornitore</th><th>Fattura</th><th>Data</th><th>Codice</th>
+            <th>Descrizione</th><th>U.M.</th><th>Qtà</th><th>Prezzo Unit.</th>
+            <th>Sconto %</th><th>Importo Netto</th><th>IVA %</th>
+          </tr>
+        </thead>
+        <tbody id="articles-tbody">
+          <tr><td colspan="11" style="text-align:center;color:var(--muted);padding:30px">Nessun articolo salvato</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+  const API = '';  // same origin
+
+  let currentData = null;
+
+  // ── Upload zone ────────────────────────────────────────────────────────────
+
+  const zone = document.getElementById('upload-zone');
+  const fileInput = document.getElementById('file-input');
+
+  zone.addEventListener('click', () => fileInput.click());
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('drag');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+  async function handleFile(file) {
+    const spinner = document.getElementById('spinner');
+    spinner.style.display = 'block';
+    document.getElementById('preview-section').style.display = 'none';
+
+    const form = new FormData();
+    form.append('file', file);
+
+    try {
+      const res = await fetch(`${API}/api/extract`, { method: 'POST', body: form });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Errore estrazione');
+      }
+      currentData = await res.json();
+      renderPreview(currentData);
+      toast('Dati estratti con successo!', 'ok');
+    } catch (e) {
+      toast('Errore: ' + e.message, 'err');
+    } finally {
+      spinner.style.display = 'none';
+    }
+  }
+
+  // ── Render preview ─────────────────────────────────────────────────────────
+
+  function renderPreview(data) {
+    document.getElementById('f-fornitore').value  = data.fornitore || '';
+    document.getElementById('f-numero').value     = data.numero_fattura || '';
+    document.getElementById('f-data').value       = data.data_fattura || '';
+    document.getElementById('f-scadenza').value   = data.scadenza || '';
+    document.getElementById('f-imponibile').value = data.totale_imponibile ?? '';
+    document.getElementById('f-iva').value        = data.totale_iva ?? '';
+    document.getElementById('f-totale').value     = data.totale_documento ?? '';
+
+    const tbody = document.getElementById('preview-tbody');
+    tbody.innerHTML = '';
+    (data.articoli || []).forEach((a, i) => tbody.appendChild(articleRow(a, i)));
+
+    document.getElementById('preview-section').style.display = 'block';
+    document.getElementById('preview-section').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function articleRow(a, i) {
+    const tr = document.createElement('tr');
+    tr.dataset.idx = i;
+    tr.innerHTML = `
+      <td><input value="${esc(a.codice)}" data-key="codice" /></td>
+      <td><input value="${esc(a.descrizione)}" data-key="descrizione" style="min-width:160px" /></td>
+      <td><input value="${esc(a.um)}" data-key="um" style="width:60px" /></td>
+      <td><input value="${a.quantita ?? ''}" data-key="quantita" type="number" style="width:70px" /></td>
+      <td><input value="${a.prezzo_unitario ?? ''}" data-key="prezzo_unitario" type="number" step="0.01" style="width:90px" /></td>
+      <td><input value="${a.sconto_percentuale ?? ''}" data-key="sconto_percentuale" type="number" step="0.01" style="width:70px" /></td>
+      <td><input value="${a.importo_netto ?? ''}" data-key="importo_netto" type="number" step="0.01" style="width:90px" /></td>
+      <td><input value="${a.iva_percentuale ?? ''}" data-key="iva_percentuale" type="number" style="width:60px" /></td>
+      <td><button class="del-btn" onclick="removeRow(this)">✕</button></td>
+    `;
+    // sync edits back to currentData
+    tr.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const key = inp.dataset.key;
+        let val = inp.value;
+        if (inp.type === 'number') val = val === '' ? null : parseFloat(val);
+        currentData.articoli[i][key] = val;
+      });
+    });
+    return tr;
+  }
+
+  function removeRow(btn) {
+    const tr = btn.closest('tr');
+    const i = parseInt(tr.dataset.idx);
+    currentData.articoli.splice(i, 1);
+    renderPreview(currentData);
+  }
+
+  // ── Save ───────────────────────────────────────────────────────────────────
+
+  async function saveInvoice() {
+    const payload = {
+      fornitore:         document.getElementById('f-fornitore').value,
+      numero_fattura:    document.getElementById('f-numero').value,
+      data_fattura:      document.getElementById('f-data').value,
+      scadenza:          document.getElementById('f-scadenza').value,
+      totale_imponibile: parseFloatOrNull(document.getElementById('f-imponibile').value),
+      totale_iva:        parseFloatOrNull(document.getElementById('f-iva').value),
+      totale_documento:  parseFloatOrNull(document.getElementById('f-totale').value),
+      articoli: currentData.articoli,
+    };
+
+    try {
+      const res = await fetch(`${API}/api/invoices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error((await res.json()).detail);
+      toast('Fattura salvata!', 'ok');
+      resetUpload();
+      loadArticles();
+    } catch (e) {
+      toast('Errore salvataggio: ' + e.message, 'err');
+    }
+  }
+
+  function resetUpload() {
+    currentData = null;
+    fileInput.value = '';
+    document.getElementById('preview-section').style.display = 'none';
+    document.getElementById('preview-tbody').innerHTML = '';
+  }
+
+  // ── Archive ────────────────────────────────────────────────────────────────
+
+  async function loadArticles() {
+    const search    = document.getElementById('search-input').value;
+    const fornitore = document.getElementById('fornitore-input').value;
+    const res = await fetch(`${API}/api/articles?search=${encodeURIComponent(search)}&fornitore=${encodeURIComponent(fornitore)}`);
+    const articles = await res.json();
+
+    document.getElementById('count-badge').textContent = articles.length;
+    const tbody = document.getElementById('articles-tbody');
+    if (!articles.length) {
+      tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:30px">Nessun articolo trovato</td></tr>';
+      return;
+    }
+    tbody.innerHTML = articles.map(a => `
+      <tr>
+        <td>${esc(a.fornitore)}</td>
+        <td>${esc(a.numero_fattura)}</td>
+        <td>${esc(a.data_fattura)}</td>
+        <td><strong>${esc(a.codice)}</strong></td>
+        <td>${esc(a.descrizione)}</td>
+        <td>${esc(a.um)}</td>
+        <td>${fmt(a.quantita)}</td>
+        <td>${fmtEur(a.prezzo_unitario)}</td>
+        <td>${fmt(a.sconto_percentuale)}%</td>
+        <td><strong>${fmtEur(a.importo_netto)}</strong></td>
+        <td>${fmt(a.iva_percentuale)}%</td>
+      </tr>`).join('');
+  }
+
+  // ── Export ─────────────────────────────────────────────────────────────────
+
+  function exportExcel() {
+    const s = encodeURIComponent(document.getElementById('search-input').value);
+    const f = encodeURIComponent(document.getElementById('fornitore-input').value);
+    window.open(`${API}/api/export/excel?search=${s}&fornitore=${f}`);
+  }
+
+  function exportCsv() {
+    const s = encodeURIComponent(document.getElementById('search-input').value);
+    const f = encodeURIComponent(document.getElementById('fornitore-input').value);
+    window.open(`${API}/api/export/csv?search=${s}&fornitore=${f}`);
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+
+  function esc(v) { if (v == null) return ''; return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function fmt(v) { return v != null ? v : '–'; }
+  function fmtEur(v) { return v != null ? v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' : '–'; }
+  function parseFloatOrNull(s) { return s === '' ? null : parseFloat(s); }
+
+  let toastTimer;
+  function toast(msg, type = '') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'show ' + type;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.className = '', 3000);
+  }
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+  loadArticles();
+</script>
+</body>
+</html>
